@@ -19,11 +19,15 @@ const router = createRouter({
       props: { source: 'local' },
     },
     {
-      // 通配是必要的：S3 key 可能含斜杠表示子目录，普通 :name 只匹配单段
-      path: '/read/:name(.*)',
-      name: 'read',
+      /*
+       * 分享页：远程日志只经平台公开 JSON API 读取。
+       * 必须排在本地 `/read` 之后、通配 404 之前；`/read/log/:slug` 是独立静态前缀，
+       * 不会与本地入口 `/read` 冲突。
+       */
+      path: '/read/log/:shareSlug',
+      name: 'share',
       component: ReaderView,
-      props: { source: 's3' },
+      props: { source: 'api' },
     },
     {
       path: '/:pathMatch(.*)*',

@@ -154,7 +154,7 @@
         <v-divider vertical length="16" />
         <span class="text-caption text-medium-emphasis">来源：{{ doc.meta.source }}</span>
         <v-divider vertical length="16" />
-        <span class="text-caption text-medium-emphasis">格式：v{{ storyVersion }}</span>
+        <span class="text-caption text-medium-emphasis">格式：{{ formatLabel }}</span>
         <v-divider vertical length="16" />
         <span v-if="storyCompression !== 'none'" class="text-caption text-medium-emphasis"
           >已压缩</span
@@ -358,7 +358,7 @@ import {
 import { useReaderChrome } from '@/composables/useReaderChrome'
 import { useSettingsStore } from '@/stores/settings'
 
-const props = defineProps<{ source: 's3' | 'local' }>()
+const props = defineProps<{ source: 'api' | 'local' }>()
 
 const route = useRoute()
 const router = useRouter()
@@ -375,7 +375,7 @@ const {
   storyVersion,
   storyCompression,
   isBusy,
-  loadFromS3,
+  loadFromApi,
   loadFromFile,
   submitPassword,
 } = useStoryLoader()
@@ -437,21 +437,27 @@ function resolveEntryCount(d: StoryDocument): number {
 }
 
 // 核心逻辑
-const name = computed(() => {
-  const raw = route.params.name
-  return Array.isArray(raw) ? raw.join('/') : (raw ?? '')
+/** 分享页的 slug；本地入口为空。 */
+const shareSlug = computed(() => {
+  const raw = route.params.shareSlug
+  return Array.isArray(raw) ? (raw[0] ?? '') : (raw ?? '')
 })
 
-// 本地来源无法重试：File 已被消费，重新加载需用户再次选择
-const canRetry = computed(() => props.source === 's3')
+// 本地来源无法重试：File 已被消费，重新加载需用户再次选择；API 来源可重试
+const canRetry = computed(() => props.source === 'api')
+
+// 分享页没有容器层，展示数据来源而非格式版本号
+const formatLabel = computed(() =>
+  props.source === 'api' ? 'JSON API' : `v${String(storyVersion.value)}`,
+)
 
 const entries = computed(() => (doc.value ? toDisplayEntries(doc.value) : []))
 
 // AppBar 标题跟着文档走：文档就绪后显示日志名，否则退回路由参数
 watch(
-  [doc, name],
+  [doc, shareSlug],
   () => {
-    setTitle(doc.value?.meta.logName ?? (name.value === '' ? '阅读' : name.value))
+    setTitle(doc.value?.meta.logName ?? (shareSlug.value === '' ? '阅读' : '跑团日志'))
   },
   { immediate: true },
 )
@@ -459,8 +465,8 @@ watch(
 onUnmounted(resetChrome)
 
 function load() {
-  if (props.source === 's3') {
-    void loadFromS3(name.value)
+  if (props.source === 'api') {
+    void loadFromApi(shareSlug.value)
     return
   }
   const file = takeFile()
@@ -470,9 +476,9 @@ function load() {
 
 onMounted(load)
 
-// 同一路由下切换日志名（如从收藏直接跳转）需重新加载
-watch(name, () => {
-  if (props.source === 's3') load()
+// 同一路由下切换分享 slug（如从收藏直接跳转）需重新加载
+watch(shareSlug, () => {
+  if (props.source === 'api') load()
 })
 </script>
 

@@ -10,10 +10,13 @@
 
 interface ImportMetaEnv {
   /**
-   * S3 兼容存储的公开读取端点，不含结尾斜杠。
-   * 例：https://story.example.com 或 https://pub-xxxx.r2.dev
+   * 平台公开 API 基地址，不含结尾斜杠。
+   * 例：https://api.example.com
+   *
+   * 分享页请求 `${VITE_AEMEATH_API_BASE}/api/trpg/story/:shareSlug`；对象存储已从
+   * 远程阅读路径中移除，未配置时分享页给出明确提示，本地 `.story` 不受影响。
    */
-  readonly VITE_S3_ENDPOINT?: string
+  readonly VITE_AEMEATH_API_BASE?: string
 }
 
 interface ImportMeta {

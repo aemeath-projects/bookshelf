@@ -45,19 +45,10 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,woff,woff2,ttf,eot,svg,png,ico}'],
-        runtimeCaching: [
-          {
-            // 已读过的日志离线可重读。这是 HTTP 传输层缓存，字节会留在 Cache Storage 中；
-            // 不需要此行为时删掉本条即可，其余 PWA 能力不受影响
-            urlPattern: /\.story$/,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'story-archives',
-              expiration: { maxEntries: 32, maxAgeSeconds: 60 * 60 * 24 * 30 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-        ],
+        /*
+         * 不缓存分享 API 响应：撤回或轮换后旧 slug 必须立即失效，
+         * Service Worker 的 CacheFirst 会让已读过的日志在离线时继续可见。
+         */
       },
     }),
   ],

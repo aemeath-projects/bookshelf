@@ -5,6 +5,11 @@
     <link rel="icon" href="/favicon.ico">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!--
+      分享页 URL 含不可预测的 share slug。全局收紧 Referer，避免点击站内外链时把 slug
+      泄露给第三方；该策略也覆盖加载第三方脚本时的资源请求。
+    -->
+    <meta name="referrer" content="no-referrer">
     <title>Bookshelf</title>
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-ZYDPD4YRBY"></script>

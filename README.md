@@ -1,6 +1,6 @@
 # Bookshelf
 
-跑团日志阅读器。读取 [Aemeath TRPG Engine](https://github.com/aemeath-projects/trpg/) 生成的 `.story` 归档，在浏览器中渲染发言时间线、检定卡片与人物卡快照。
+跑团日志阅读器。读取 [Aemeath TRPG Engine](https://github.com/aemeath-projects/trpg/) 生成的 `.story` 归档，或通过平台公开分享链接阅读日志，在浏览器中渲染发言时间线、检定卡片与人物卡快照。
 
 ![License](https://img.shields.io/github/license/aemeath-projects/bookshelf?style=for-the-badge)
 
@@ -18,18 +18,24 @@
 
 拖入或选择 `.story` 文件即可打开。文件只在本次浏览中保留在内存中，不会被保存或上传。
 
-### 远程存储（可选）
+### 分享链接
 
-在项目根目录创建 `.env` 文件，配置 S3 兼容存储的公开读取端点：
+已发布的分享链接形如 `${站点}/read/log/:shareSlug`。页面请求平台公开 API
+`${VITE_AEMEATH_API_BASE}/api/trpg/story/:shareSlug`，由平台返回结构化 JSON；
+阅读器不再直连对象存储，也不持有任何签名或密钥。
+
+在项目根目录创建 `.env` 文件并配置平台 API 基地址：
 
 ```bash
 cp .env.example .env
-# 编辑 .env，填入 VITE_S3_ENDPOINT 的值
+# 编辑 .env，填入 VITE_AEMEATH_API_BASE 的值（不含结尾斜杠）
 ```
 
 > **注意**：变量名必须以 `VITE_` 开头，Vite 构建时才会将其注入到客户端代码。
+> 未配置时分享页会给出明确提示，本地 `.story` 阅读不受影响。
 
-配置后可在首页输入日志名称（不含 `.story` 后缀）直接打开。需在 S3 侧配置 CORS 允许本站域名。
+平台侧需要把本站 origin 加入 CORS 白名单。分享页全局启用
+`Referrer-Policy: no-referrer`，避免点击外链时把 share slug 通过 Referer 泄露给第三方。
 
 ## 开发
 
@@ -51,7 +57,7 @@ pnpm type-check   # 类型检查
 
 - Build command：`pnpm build`
 - Deploy command：`pnpm worker:deploy`
-- 构建变量：`VITE_S3_ENDPOINT`（与 `.env` 中同名，构建期注入；未配置时首页不提供远程日志入口）
+- 构建变量：`VITE_AEMEATH_API_BASE`（与 `.env` 中同名，构建期注入；未配置时分享页不可用，本地文件入口不受影响）
 
 本地验证生产构建与路由回退：
 
@@ -81,7 +87,7 @@ pnpm worker:dev     # http://localhost:8787，按生产构建预览
 
 1. **隐私**：日志内容敏感，托管在中心化服务会产生额外的信任要求与合规义务
 2. **职责分离**：管理归档是存储层的事，阅读器只负责渲染已有字节
-3. **灵活性**：用户可自行选择存储方式（本地文件、自建 S3、私有 NAS 等），阅读器通过统一的 `.story` 格式对接
+3. **灵活性**：本地文件入口允许用户自行保存 `.story`；远程阅读统一经平台公开分享 API，阅读器不承担存储与访问控制职责
 
 ### 为何默认不加载远程头像
 

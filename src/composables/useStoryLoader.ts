@@ -1,13 +1,16 @@
 /**
  * 归档加载的状态机。
  *
- * 状态而非布尔标志位：fetching / parsing / need-password / error 四者互斥，
- * 用独立的 loading + error + needPassword 布尔量表达会产生无意义的组合态。
+ * 两条入口：分享页从平台 JSON API 取 `StoryDocument`；本地入口解包用户选择的
+ * `.story` 文件。状态而非布尔标志位：fetching / parsing / need-password / error
+ * 四者互斥，用独立的 loading + error + needPassword 布尔量表达会产生无意义的组合态。
  */
 import { computed, ref, shallowRef } from 'vue'
+import { STORY_VERSION } from '@aemeath-projects/trpg/story'
 import type { StoryDocument } from '@aemeath-projects/trpg/story'
 
-import { StorySourceError, fetchFromS3, readLocalFile } from '@/services/storySource'
+import { fetchStoryDocument } from '@/services/storyApi'
+import { StorySourceError, readLocalFile } from '@/services/storySource'
 import { StoryUnpackError, unpackStoryBytes } from '@/services/storyClient'
 
 export type LoaderState =
@@ -28,12 +31,12 @@ export function useStoryLoader() {
   /** shallowRef：文档是大体积只读结构，深度响应式转换毫无收益且开销显著 */
   const doc = shallowRef<StoryDocument>()
   const isEncrypted = ref(false)
-  /** .story 容器格式版本号 */
+  /** `.story` 容器格式版本号；API 文档固定为当前 StoryDocument 版本 */
   const storyVersion = ref(0)
-  /** payload 压缩算法 */
+  /** payload 压缩算法；API 文档没有容器层 */
   const storyCompression = ref('')
 
-  /** 暂存字节，供口令重试时复用，避免重新下载 */
+  /** 暂存字节，供本地归档口令重试时复用，避免重新读取文件 */
   let cachedBytes: Uint8Array | undefined
   let controller: AbortController | undefined
 
@@ -57,18 +60,20 @@ export function useStoryLoader() {
     errorMessage.value = message
   }
 
-  /** 把取字节阶段的失败翻译成用户可读文案。 */
-  function describeSourceError(err: StorySourceError, name: string): string {
+  /** 把取数阶段的失败翻译成用户可读文案。 */
+  function describeSourceError(err: StorySourceError): string {
     switch (err.kind) {
       case 'no-endpoint':
-        return '未配置远程存储端点，无法按名称打开日志。可改用本地文件打开。'
+        return '未配置平台 API 地址（VITE_AEMEATH_API_BASE），无法打开分享链接。可改用本地文件打开。'
       case 'not-found':
-        return `未找到日志「${name}」，请检查名称是否正确。`
+        return '分享链接不存在或已失效。'
       case 'forbidden':
-        return '无权访问该日志，可能是该文件未设为公开。'
+        return '无权访问该分享。'
       case 'network':
         // fetch 不区分网络故障与 CORS 拦截，两种可能都要提示
-        return '无法完成请求。请检查网络连接，或确认存储桶已允许本站跨域访问。'
+        return '无法完成请求。请检查网络连接，或确认平台已允许本站跨域访问。'
+      case 'invalid':
+        return `平台返回的日志数据不合法：${err.message}`
       case 'read-failed':
         return '无法读取所选文件。'
       case 'http':
@@ -126,30 +131,30 @@ export function useStoryLoader() {
     }
   }
 
-  /** 从 S3 按名称加载。 */
-  async function loadFromS3(name: string) {
+  /** 从平台公开 JSON API 按 share slug 加载。 */
+  async function loadFromApi(shareSlug: string) {
     reset()
     controller = new AbortController()
     state.value = 'fetching'
 
-    let bytes: Uint8Array
     try {
-      bytes = await fetchFromS3(name, controller.signal)
+      const document = await fetchStoryDocument(shareSlug, controller.signal)
+      doc.value = document
+      isEncrypted.value = false
+      storyVersion.value = STORY_VERSION
+      storyCompression.value = 'none'
+      state.value = 'ready'
     } catch (err) {
       // 主动取消：调用方已在导航离开，不该覆写状态
       if (err instanceof DOMException && err.name === 'AbortError') return
       fail(
         err instanceof StorySourceError
-          ? describeSourceError(err, name)
+          ? describeSourceError(err)
           : err instanceof Error
             ? err.message
             : String(err),
       )
-      return
     }
-
-    cachedBytes = bytes
-    await parse(bytes)
   }
 
   /** 从本地文件加载。 */
@@ -163,7 +168,7 @@ export function useStoryLoader() {
     } catch (err) {
       fail(
         err instanceof StorySourceError
-          ? describeSourceError(err, file.name)
+          ? describeSourceError(err)
           : err instanceof Error
             ? err.message
             : String(err),
@@ -193,7 +198,7 @@ export function useStoryLoader() {
     storyVersion,
     storyCompression,
     isBusy,
-    loadFromS3,
+    loadFromApi,
     loadFromFile,
     submitPassword,
     reset,

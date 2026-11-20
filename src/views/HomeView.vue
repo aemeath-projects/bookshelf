@@ -1,4 +1,4 @@
-<!-- 首页：本地文件打开与按名称打开远程日志两条入口。 -->
+<!-- 首页：打开本地 .story 文件；分享链接直接进入 /read/log/:shareSlug。 -->
 <template>
   <v-container class="py-8" style="max-width: 720px">
     <v-empty-state class="home-empty-state">
@@ -32,31 +32,6 @@
         </v-card>
 
         <input ref="picker" type="file" accept=".story" class="d-none" @change="onPick" />
-
-        <template v-if="hasEndpoint">
-          <div class="d-flex align-center ga-3 mb-4">
-            <v-divider />
-            <span class="text-caption text-medium-emphasis">或</span>
-            <v-divider />
-          </div>
-
-          <v-form @submit.prevent="openRemote">
-            <v-text-field
-              v-model="remoteName"
-              label="日志名称"
-              hint="对应远程存储中的文件名，无需输入 .story 后缀"
-              prepend-inner-icon="mdi-cloud-outline"
-              variant="underlined"
-              @keydown.enter.prevent="openRemote"
-            >
-              <template #append>
-                <v-btn :disabled="remoteName.trim() === ''" color="primary" @click="openRemote">
-                  打开
-                </v-btn>
-              </template>
-            </v-text-field>
-          </v-form>
-        </template>
       </template>
     </v-empty-state>
   </v-container>
@@ -66,7 +41,6 @@
 import { ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 
-import { hasS3Endpoint } from '@/services/storySource'
 import { useLocalStoryFile } from '@/composables/useLocalStoryFile'
 
 const router = useRouter()
@@ -74,8 +48,6 @@ const picker = useTemplateRef<HTMLInputElement>('picker')
 const { setFile } = useLocalStoryFile()
 
 const dragging = ref(false)
-const remoteName = ref('')
-const hasEndpoint = hasS3Endpoint()
 
 function openLocal(file: File) {
   setFile(file)
@@ -94,12 +66,6 @@ function onPick(event: Event) {
   if (file) openLocal(file)
   // 清空 value，使再次选择同一文件仍能触发 change
   input.value = ''
-}
-
-function openRemote() {
-  const name = remoteName.value.trim()
-  if (name === '') return
-  void router.push(`/read/${name.split('/').map(encodeURIComponent).join('/')}`)
 }
 </script>
 
